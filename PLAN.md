@@ -10,65 +10,65 @@ This document breaks the PRD into concrete implementation phases with tasks, dep
 
 ### Tasks
 
-- [ ] Initialize Next.js 14 project with App Router (`create-next-app` with TypeScript, Tailwind, ESLint)
-- [ ] Install core dependencies:
+- [x] Initialize Next.js 14 project with App Router (TypeScript, Tailwind, ESLint)
+- [x] Install core dependencies:
   - `@supabase/supabase-js`, `@supabase/ssr`
-  - `shadcn/ui` CLI init + base components (Button, Input, Select, Dialog, Card, Dropdown, Tabs, Toast)
-  - `qrcode.react`
-  - `react-to-print`
-  - `browser-image-compression`
-  - `lucide-react` (icons)
-  - `zod` (form validation)
-  - `react-hook-form` + `@hookform/resolvers`
-- [ ] Configure Tailwind with custom theme tokens (colors, fonts from PRD Section 9)
-- [ ] Add Inter and JetBrains Mono fonts via `next/font`
-- [ ] Set up Supabase project (create project, get API keys)
-- [ ] Create `.env.local` template with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- [ ] Add `.env.local` to `.gitignore`
-- [ ] Create Supabase client utilities (`lib/supabase/client.ts` for browser, `lib/supabase/server.ts` for server components)
-- [ ] Set up root layout with dark theme, fonts, and base styles
+  - `shadcn/ui` CLI init + base components (Button, Input, Select, Dialog, Card, Dropdown, Tabs, Toast, Switch, Avatar, Separator)
+  - `qrcode.react`, `react-to-print`, `browser-image-compression`
+  - `lucide-react`, `zod`, `react-hook-form`, `@hookform/resolvers`
+- [x] Configure Tailwind with custom barbershop theme tokens (gold `#C8A45A`, dark bg `#0A0A0A`)
+- [x] Add Inter font via `next/font`
+- [x] Create `.env.example` with all required env vars
+- [x] Create Supabase client utilities (`lib/supabase/client.ts`, `lib/supabase/server.ts`)
+- [x] Set up root layout with dark theme and base styles
+- [x] Set up auth middleware (`middleware.ts`) — protects client + barber routes
+- [x] Create landing page with dual CTAs (Client + Barber)
+- [x] Stub auth pages (login, signup, callback route)
+- [x] Stub client dashboard + barber dashboard
+- [x] Define TypeScript types for all DB tables (`lib/types.ts`)
+- [x] Create full DB migration (`supabase/migrations/001_initial_schema.sql`)
+  - All tables including `barber_profiles`, `barber_photos`, `barber_availability`, `appointments`
+  - All RLS policies
+  - `handle_new_user` trigger
+  - `handle_updated_at` trigger
+  - Indexes
 
 ### Deliverable
-A running Next.js app with Supabase connected, styled with the BarberBrief dark theme, ready for feature development.
+Running Next.js app with Supabase structure, dark barbershop theme, dual-role routing, and complete DB schema ready for feature implementation.
 
 ---
 
 ## Phase 1: Database & Auth
 
-**Goal:** Set up the database schema and authentication so users can sign up, log in, and have their data secured.
+**Goal:** Set up the database schema and authentication so clients and barbers can sign up, log in, and access role-appropriate routes.
 
 ### Tasks
 
 #### Database Setup
-- [ ] Create `profiles` table (SQL migration)
-- [ ] Create `briefs` table (SQL migration)
-- [ ] Create `brief_specs` table (SQL migration)
-- [ ] Create `brief_photos` table (SQL migration)
-- [ ] Apply all Row-Level Security policies from PRD Section 7.2
-- [ ] Create database trigger: auto-create `profiles` row on `auth.users` insert
-- [ ] Create database trigger: auto-update `updated_at` on row modification
-- [ ] Create `brief-photos` storage bucket with policies from PRD Section 7.3
+- [ ] Apply migration `001_initial_schema.sql` to Supabase project
+- [ ] Create `brief-photos` storage bucket (client reference images)
+- [ ] Create `barber-portfolio` storage bucket (barber portfolio photos)
+- [ ] Configure storage bucket policies (RLS per PRD Section 7.3)
 
 #### Auth Implementation
 - [ ] Build login page (`app/(auth)/login/page.tsx`)
-  - Email/password form
-  - Google OAuth button
-  - Link to sign-up
+  - Email/password form + Google OAuth button
 - [ ] Build sign-up page (`app/(auth)/signup/page.tsx`)
-  - Email/password form with confirmation
-  - Google OAuth button
-  - Link to login
-- [ ] Implement OAuth callback route (`app/(auth)/callback/route.ts`)
-- [ ] Create auth middleware (`middleware.ts`) to protect `/dashboard` and `/brief/*` routes
+  - Role selection step: "I'm a Client" / "I'm a Barber"
+  - Email/password form; passes `role` in `raw_user_meta_data` so trigger sets it on `profiles`
+  - Google OAuth (role selection before OAuth redirect)
+- [ ] Implement OAuth callback route (`app/auth/callback/route.ts`)
 - [ ] Build password reset flow (request + confirm pages)
-- [ ] Create authenticated layout (`app/(app)/layout.tsx`) with header showing user name/avatar and logout
+- [ ] Build client authenticated layout (`app/(client)/layout.tsx`) — header with avatar + logout
+- [ ] Build barber authenticated layout (`app/(barber)/layout.tsx`) — different nav items
+- [ ] Update middleware to route clients → `/dashboard` and barbers → `/barber/dashboard` after login
 
 ### Deliverable
-Users can sign up (email or Google), log in, and access protected routes. Database is ready for Brief data.
+Both clients and barbers can sign up (email or Google), log in, and land on their respective dashboards.
 
 ### Dependencies
 - Phase 0 complete
-- Supabase project created with auth providers configured
+- Supabase project created with email + Google auth providers configured
 
 ---
 
@@ -189,7 +189,52 @@ Fully functional dashboard where users manage all their Briefs.
 
 ---
 
-## Phase 5: Sharing, QR Code & Public View
+## Phase 5: Barber Profiles & Portfolio
+
+**Goal:** Barbers can build a public profile with portfolio photos and set their availability.
+
+### Tasks
+
+#### Barber Profile
+- [ ] Build barber profile edit page (`app/(barber)/profile/edit/page.tsx`)
+  - Shop name, bio, city/state, phone, Instagram handle, years experience
+  - Zod schema + react-hook-form
+  - Save to `barber_profiles` table
+- [ ] Build barber public profile page (`app/barbers/[username]/page.tsx`)
+  - Fetch barber by username (or ID-based slug)
+  - Display: name, shop, bio, location, years experience
+  - Portfolio photo grid
+  - "Book Appointment" CTA (links to booking flow if `is_accepting_bookings`)
+
+#### Portfolio Management
+- [ ] Build `BarberPortfolio` component
+  - Photo upload (up to 20 photos, max 8MB each)
+  - Client-side compression via `browser-image-compression`
+  - Upload to `barber-portfolio` Supabase Storage
+  - Optional caption per photo
+  - Reorder drag-and-drop
+  - Delete photo (removes from storage + DB)
+- [ ] Build barber discovery page (`app/barbers/page.tsx`)
+  - Search by name or city
+  - Grid of `BarberProfileCard` tiles with photo, name, shop, city
+
+#### Availability Setup
+- [ ] Build `BarberAvailabilityForm` component
+  - 7-day week grid with toggles per day
+  - Start/end time pickers per active day
+  - Save to `barber_availability` table
+- [ ] Build availability management page (`app/(barber)/availability/page.tsx`)
+
+### Deliverable
+Barbers have public profiles with portfolio photos. Clients can discover and browse barbers.
+
+### Dependencies
+- Phase 1 complete (auth + role system)
+- Phase 3 complete (photo upload patterns established)
+
+---
+
+## Phase 6: Sharing, QR Code & Public View
 
 **Goal:** Briefs can be shared via link or QR code and viewed by anyone without login.
 
@@ -221,7 +266,51 @@ Users can share their Brief via URL or QR code. Barbers (or anyone) can view the
 
 ---
 
-## Phase 6: PDF Export & Print
+## Phase 7: Appointment Booking
+
+**Goal:** Clients can book appointments with barbers, optionally attaching a Brief. Barbers manage their schedule.
+
+### Tasks
+
+#### Booking Flow (Client)
+- [ ] Build date picker component (`DatePicker.tsx`)
+  - Fetches barber's `barber_availability` to determine available days
+  - Highlights available dates on calendar
+- [ ] Build time slot picker (`SlotPicker.tsx`)
+  - Given a date, fetches barber's availability and existing appointments
+  - Renders available time slots as a grid; grays out booked slots
+- [ ] Build booking confirmation modal (`BookingConfirmModal.tsx`)
+  - Shows selected barber, date, time
+  - Optional: attach one of client's Briefs (dropdown)
+  - Optional: client notes
+  - Submit creates an `appointments` row with `status = 'pending'`
+- [ ] Build client appointments list page (`app/(client)/appointments/page.tsx`)
+  - Upcoming appointments: barber name, date/time, status, attached Brief
+  - Past appointments section
+  - Cancel button (sets `status = 'cancelled'`)
+
+#### Appointment Management (Barber)
+- [ ] Build barber schedule view (`app/(barber)/dashboard/page.tsx`)
+  - Weekly calendar view of appointments
+  - Each slot shows client name, time, status
+  - Click slot → appointment detail: client name, attached Brief link/preview, notes
+- [ ] Confirm / cancel appointment actions
+  - Barber can confirm a pending appointment → `status = 'confirmed'`
+  - Barber can cancel → `status = 'cancelled'`
+  - Barber can mark complete → `status = 'completed'`
+- [ ] Barber can view attached BarberBrief Card inline (read-only `BriefView`)
+- [ ] Barber can add post-appointment notes (`barber_notes` field)
+
+### Deliverable
+Full booking loop: clients find barbers, pick slots, attach their Brief, confirm. Barbers see their schedule and client Briefs.
+
+### Dependencies
+- Phase 5 complete (barber profiles + availability set up)
+- Phase 4 complete (Brief data available to attach)
+
+---
+
+## Phase 8: PDF Export & Print
 
 **Goal:** Users can download or print a clean PDF of their Brief Card.
 
@@ -243,22 +332,23 @@ Users can share their Brief via URL or QR code. Barbers (or anyone) can view the
 Users can print or download a clean PDF of their Brief Card to bring to the barbershop.
 
 ### Dependencies
-- Phase 5 complete (Brief Card fully rendered with all data)
+- Phase 6 complete (Brief Card fully rendered with all data)
 
 ---
 
-## Phase 7: Landing Page & Polish
+## Phase 9: Landing Page & Polish
 
 **Goal:** Build the public-facing landing page and polish the entire app for launch.
 
 ### Tasks
 
 #### Landing Page
-- [ ] Build landing page (`app/page.tsx`)
-  - Hero section: headline, subheadline, CTA to sign up
-  - "How it works" section (3 steps with icons)
+- [x] Build landing page (`app/page.tsx`) — scaffolded in Phase 0 (stub)
+- [ ] Expand landing page with full content:
+  - Hero section: dual CTA — "Build My Brief" (client) + "I'm a Barber" (barber)
+  - "How it works" section split by role: Client flow (3 steps) + Barber flow (3 steps)
   - Example Brief Card preview (mock data)
-  - Feature highlights
+  - Feature highlights grid
   - Final CTA
 - [ ] Mobile-first responsive design
 - [ ] SEO: meta tags, Open Graph, favicon, manifest
@@ -266,7 +356,7 @@ Users can print or download a clean PDF of their Brief Card to bring to the barb
 #### Polish
 - [ ] Loading states for all async operations (skeleton screens, spinners)
 - [ ] Error states and error boundaries
-- [ ] Toast notifications for actions (saved, deleted, copied, etc.)
+- [ ] Toast notifications for actions (saved, deleted, copied, booked, confirmed, etc.)
 - [ ] Form validation error messages (inline, not just alerts)
 - [ ] 404 page
 - [ ] Responsive testing across breakpoints (375px, 430px, 768px, 1024px, 1440px)
@@ -275,7 +365,7 @@ Users can print or download a clean PDF of their Brief Card to bring to the barb
 - [ ] Lighthouse performance audit (target 90+ on mobile)
 
 ### Deliverable
-Production-ready app with landing page, polished UX, and accessibility compliance.
+Production-ready app with landing page, polished dual-role UX, and accessibility compliance.
 
 ### Dependencies
 - All previous phases complete
@@ -286,14 +376,16 @@ Production-ready app with landing page, polished UX, and accessibility complianc
 
 | Phase | Name | Key Deliverable |
 |-------|------|-----------------|
-| 0 | Project Scaffolding | Running Next.js app with Supabase, themed and ready |
-| 1 | Database & Auth | Users can sign up, log in, data is secured |
+| 0 | Project Scaffolding | Next.js app, dual-role routing, full DB schema, dark theme |
+| 1 | Database & Auth | Client + barber sign-up with role routing, data secured |
 | 2 | Brief CRUD & Spec Form | Create, view, edit, delete Briefs with full specs |
-| 3 | Photo Upload | Upload, reorder, delete reference photos |
-| 4 | Dashboard | Grid view to manage all Briefs |
-| 5 | Sharing & QR | Share via link/QR, public Brief Card view |
-| 6 | PDF Export | Print or download Brief Card as PDF |
-| 7 | Landing Page & Polish | Launch-ready with landing page and polished UX |
+| 3 | Photo Upload | Client reference photos — upload, reorder, delete |
+| 4 | Dashboard | Client Brief grid + upcoming appointments section |
+| 5 | Barber Profiles & Portfolio | Barber profile, portfolio photos, availability setup |
+| 6 | Sharing & QR | Brief shareable via link/QR, public Brief Card view |
+| 7 | Appointment Booking | Client books barber, attaches Brief; barber manages schedule |
+| 8 | PDF Export | Print or download Brief Card as PDF |
+| 9 | Landing Page & Polish | Launch-ready with dual-role landing page and polished UX |
 
 ---
 

@@ -18,18 +18,29 @@ BarberBrief lets clients build a structured "Brief" — a digital haircut spec c
 
 ## 2. Target Users
 
-| Persona | Description |
-|---------|-------------|
-| **Primary: Barbershop Client** | Anyone who gets regular haircuts and wants consistency. Typically male, 18–45, uses their phone at the shop. |
-| **Secondary: Barber/Stylist** | Receives the Brief Card from a client. Does not need an account — just views the shared card. |
+| Persona | Role | Description |
+|---------|------|-------------|
+| **Barbershop Client** | Primary | Anyone who gets regular haircuts and wants consistency. Typically male, 18–45, uses their phone at the shop. Creates Briefs, books appointments, shares spec cards. |
+| **Barber / Stylist** | Primary | Professional barbers who create shop profiles, manage their haircut portfolio, post reference photos, and accept bookings through the platform. Full account required. |
+
+### User Role System
+
+Two distinct account types exist at sign-up. Role determines the dashboard, features, and data access for each user.
+
+| Account Type | Signs Up As | Key Capabilities |
+|---|---|---|
+| **Client** | "I'm a Client" | Create Briefs, upload reference photos, book barbers, share Brief Card |
+| **Barber** | "I'm a Barber" | Build shop profile, upload portfolio, set availability, view booked client Briefs, manage appointments |
 
 ---
 
-## 3. Core User Flow
+## 3. Core User Flows
+
+### 3.1 Client Flow
 
 ```
-1. Client signs up (email or Google OAuth)
-2. Client creates a new Brief ("Summer Cut", "Work Look", etc.)
+1. Client signs up → selects "I'm a Client"
+2. Client creates a new Brief ("Summer Cut", "Work Look", "Temp Fade")
 3. Client uploads 1–4 reference photos
    - Inspo shots from the internet
    - Photos of their own fresh cut
@@ -42,10 +53,28 @@ BarberBrief lets clients build a structured "Brief" — a digital haircut spec c
    - Barber notes (free text — "don't touch the beard", etc.)
 5. App generates a BarberBrief Card
    - Clean summary layout with photos + specs
-   - Unique shareable URL
-   - QR code for in-shop scanning
-6. Client shares the card link or shows QR code at the appointment
-7. Barber views the card (no login required) and cuts with confidence
+   - Unique shareable URL + QR code
+6. Client optionally books a barber directly through the app
+   - Attaches their Brief to the booking
+   - Barber sees the Brief before/at the appointment
+7. At the chair: client shares the card link or shows QR code
+8. Barber views the card and cuts with confidence
+```
+
+### 3.2 Barber Flow
+
+```
+1. Barber signs up → selects "I'm a Barber"
+2. Barber builds their shop profile
+   - Shop name, bio, city/state, phone, Instagram
+3. Barber uploads portfolio photos (up to 20 cuts they're proud of)
+4. Barber sets weekly availability (e.g., Tue–Sat, 9am–6pm)
+5. Barber activates booking ("Accepting appointments")
+6. Clients discover the barber via search or direct link
+7. Client books an appointment — attaches their Brief
+8. Barber receives booking notification, confirms or cancels
+9. On appointment day: barber views the client's BarberBrief Card
+10. Barber completes the appointment, marks it done
 ```
 
 ---
@@ -129,7 +158,7 @@ BarberBrief lets clients build a structured "Brief" — a digital haircut spec c
 | Method | `react-to-print` for browser print, or `jsPDF` / `html2canvas` for direct PDF generation |
 | Layout | Single-page, portrait, printable at standard paper sizes |
 
-### 4.8 Dashboard (P0)
+### 4.8 Client Dashboard (P0)
 
 | Requirement | Details |
 |-------------|---------|
@@ -137,6 +166,35 @@ BarberBrief lets clients build a structured "Brief" — a digital haircut spec c
 | Actions | Create new, Edit, Delete, Share (copy link), Download QR |
 | Empty state | Friendly prompt to create first Brief |
 | Sort/filter | Sort by date created, date modified, alphabetical |
+| Upcoming appointments | Section showing next scheduled appointment and linked Brief |
+
+### 4.9 Barber Profiles (P0)
+
+| Requirement | Details |
+|-------------|---------|
+| Role selection | "I'm a Barber" toggle at sign-up creates a barber account |
+| Profile fields | Shop name, bio (500 chars), city, state, phone, Instagram handle, years of experience |
+| Portfolio photos | Upload up to 20 haircut portfolio photos with optional captions |
+| Portfolio management | Add, delete, reorder portfolio photos |
+| Public profile URL | `/barbers/[username]` — viewable by anyone without login |
+| Availability schedule | Set weekly recurring availability (day of week + time range) |
+| Booking toggle | On/off switch for accepting new appointments |
+| Slot duration | Configurable appointment duration (30, 45, 60, 90 min) |
+| Booking window | How far in advance clients can book (7, 14, 30, 60 days) |
+
+### 4.10 Appointment Booking (P1)
+
+| Requirement | Details |
+|-------------|---------|
+| Barber discovery | Search barbers by name or city; browse public profiles |
+| Barber profile view | View portfolio, bio, availability, and booking status |
+| Book flow | Select barber → pick date → pick time slot → attach Brief (optional) → confirm |
+| Booking confirmation | Client sees confirmation; barber sees new appointment in dashboard |
+| Appointment statuses | `pending` → `confirmed` → `completed` (or `cancelled` / `no_show`) |
+| Client appointments list | Upcoming + past appointments with barber name, date, attached Brief |
+| Barber schedule view | Daily/weekly calendar of booked appointments; each shows client name + attached Brief |
+| Cancel flow | Either party can cancel; cancellation reason optional |
+| Barber notes on appointment | Barber can add private notes post-appointment |
 
 ---
 
@@ -190,8 +248,8 @@ BarberBrief lets clients build a structured "Brief" — a digital haircut spec c
 
 ### 7.1 Tables
 
-#### `users`
-Managed by Supabase Auth. Extended with a `profiles` table.
+#### `profiles`
+Extends Supabase Auth `auth.users`. Includes a `role` field to distinguish clients from barbers.
 
 ```sql
 create table profiles (
@@ -199,25 +257,80 @@ create table profiles (
   email text not null,
   full_name text,
   avatar_url text,
+  role text not null default 'client' check (role in ('client', 'barber')),
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
 ```
 
+#### `barber_profiles`
+One-to-one extension of `profiles` where `role = 'barber'`.
+
+```sql
+create table barber_profiles (
+  id uuid references profiles(id) on delete cascade primary key,
+  shop_name text,
+  bio text,
+  city text,
+  state text,
+  phone text,
+  instagram_handle text,
+  years_experience integer,
+  is_accepting_bookings boolean default true,
+  booking_window_days integer default 30,
+  slot_duration_minutes integer default 45,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+```
+
+#### `barber_photos`
+Portfolio photos posted by a barber to showcase their work.
+
+```sql
+create table barber_photos (
+  id uuid default gen_random_uuid() primary key,
+  barber_id uuid references barber_profiles(id) on delete cascade not null,
+  storage_path text not null,
+  caption text,
+  sort_order integer default 0,
+  created_at timestamptz default now()
+);
+```
+
+#### `barber_availability`
+Weekly recurring availability schedule per barber (one row per active day).
+
+```sql
+create table barber_availability (
+  id uuid default gen_random_uuid() primary key,
+  barber_id uuid references barber_profiles(id) on delete cascade not null,
+  day_of_week integer not null check (day_of_week between 0 and 6), -- 0=Sun
+  start_time time not null,
+  end_time time not null,
+  is_active boolean default true,
+  unique (barber_id, day_of_week)
+);
+```
+
 #### `briefs`
+Client haircut spec cards.
+
 ```sql
 create table briefs (
   id uuid default gen_random_uuid() primary key,
   user_id uuid references profiles(id) on delete cascade not null,
   title text not null,
   is_public boolean default false,
-  share_token uuid default gen_random_uuid() unique,
+  share_token text unique default encode(gen_random_bytes(8), 'hex'),
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
 ```
 
 #### `brief_specs`
+One-to-one haircut spec record per Brief.
+
 ```sql
 create table brief_specs (
   id uuid default gen_random_uuid() primary key,
@@ -241,6 +354,8 @@ create table brief_specs (
 ```
 
 #### `brief_photos`
+Reference photos uploaded by the client (up to 4 per Brief).
+
 ```sql
 create table brief_photos (
   id uuid default gen_random_uuid() primary key,
@@ -252,32 +367,81 @@ create table brief_photos (
 );
 ```
 
+#### `appointments`
+Booking record linking a client to a barber, with an optional attached Brief.
+
+```sql
+create table appointments (
+  id uuid default gen_random_uuid() primary key,
+  client_id uuid references profiles(id) on delete cascade not null,
+  barber_id uuid references barber_profiles(id) on delete cascade not null,
+  brief_id uuid references briefs(id) on delete set null,
+  appointment_date date not null,
+  appointment_time time not null,
+  duration_minutes integer default 45,
+  status text default 'pending'
+    check (status in ('pending', 'confirmed', 'cancelled', 'completed', 'no_show')),
+  client_notes text,
+  barber_notes text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+```
+
 ### 7.2 Row-Level Security Policies
 
 ```sql
--- Profiles: users can only read/update their own profile
+-- Profiles: all users can read profiles (for barber discovery); own profile editable
 alter table profiles enable row level security;
-create policy "Users can view own profile" on profiles for select using (auth.uid() = id);
-create policy "Users can update own profile" on profiles for update using (auth.uid() = id);
+create policy "profiles_read_all"   on profiles for select using (true);
+create policy "profiles_insert_own" on profiles for insert with check (auth.uid() = id);
+create policy "profiles_update_own" on profiles for update using (auth.uid() = id);
 
--- Briefs: users can CRUD their own; anyone can view public briefs by share_token
+-- Barber profiles: public read; barber edits own
+alter table barber_profiles enable row level security;
+create policy "barber_profiles_read_all"   on barber_profiles for select using (true);
+create policy "barber_profiles_insert_own" on barber_profiles for insert with check (auth.uid() = id);
+create policy "barber_profiles_update_own" on barber_profiles for update using (auth.uid() = id);
+
+-- Barber photos: public read; barber manages own
+alter table barber_photos enable row level security;
+create policy "barber_photos_read_all"   on barber_photos for select using (true);
+create policy "barber_photos_insert_own" on barber_photos for insert with check (auth.uid() = barber_id);
+create policy "barber_photos_delete_own" on barber_photos for delete using (auth.uid() = barber_id);
+
+-- Barber availability: public read; barber manages own
+alter table barber_availability enable row level security;
+create policy "barber_avail_read_all"   on barber_availability for select using (true);
+create policy "barber_avail_manage_own" on barber_availability for all using (auth.uid() = barber_id);
+
+-- Briefs: owner or public
 alter table briefs enable row level security;
-create policy "Users can CRUD own briefs" on briefs for all using (auth.uid() = user_id);
-create policy "Public briefs viewable by share token" on briefs for select using (is_public = true);
+create policy "briefs_select" on briefs for select using (auth.uid() = user_id or is_public = true);
+create policy "briefs_insert" on briefs for insert with check (auth.uid() = user_id);
+create policy "briefs_update" on briefs for update using (auth.uid() = user_id);
+create policy "briefs_delete" on briefs for delete using (auth.uid() = user_id);
 
--- Brief specs: same access as parent brief
+-- Brief specs: follows parent brief visibility
 alter table brief_specs enable row level security;
-create policy "Users can CRUD own brief specs" on brief_specs for all
-  using (brief_id in (select id from briefs where user_id = auth.uid()));
-create policy "Public brief specs viewable" on brief_specs for select
-  using (brief_id in (select id from briefs where is_public = true));
+create policy "brief_specs_select" on brief_specs for select
+  using (exists (select 1 from briefs b where b.id = brief_id and (b.user_id = auth.uid() or b.is_public)));
+create policy "brief_specs_manage" on brief_specs for all
+  using (exists (select 1 from briefs b where b.id = brief_id and b.user_id = auth.uid()));
 
--- Brief photos: same access as parent brief
+-- Brief photos: follows parent brief visibility
 alter table brief_photos enable row level security;
-create policy "Users can CRUD own brief photos" on brief_photos for all
-  using (brief_id in (select id from briefs where user_id = auth.uid()));
-create policy "Public brief photos viewable" on brief_photos for select
-  using (brief_id in (select id from briefs where is_public = true));
+create policy "brief_photos_select" on brief_photos for select
+  using (exists (select 1 from briefs b where b.id = brief_id and (b.user_id = auth.uid() or b.is_public)));
+create policy "brief_photos_manage" on brief_photos for all
+  using (exists (select 1 from briefs b where b.id = brief_id and b.user_id = auth.uid()));
+
+-- Appointments: visible to the client or the barber
+alter table appointments enable row level security;
+create policy "appt_select_own" on appointments for select
+  using (auth.uid() = client_id or auth.uid() = barber_id);
+create policy "appt_insert_client" on appointments for insert with check (auth.uid() = client_id);
+create policy "appt_update_own" on appointments for update
+  using (auth.uid() = client_id or auth.uid() = barber_id);
 ```
 
 ### 7.3 Storage Policies
@@ -285,9 +449,16 @@ create policy "Public brief photos viewable" on brief_photos for select
 ```
 Bucket: brief-photos
 Path pattern: {user_id}/{brief_id}/{filename}
-Upload: authenticated users, own user_id path only
+Upload: authenticated clients, own user_id path only
 Read: authenticated owner OR brief is_public = true
-Max file size: 5MB
+Max file size: 5MB per image, 4 images per brief
+Allowed types: image/jpeg, image/png, image/webp
+
+Bucket: barber-portfolio
+Path pattern: {barber_id}/{filename}
+Upload: authenticated barbers, own barber_id path only
+Read: public (portfolio is always public)
+Max file size: 8MB per image, 20 images per barber
 Allowed types: image/jpeg, image/png, image/webp
 ```
 
@@ -301,23 +472,37 @@ Allowed types: image/jpeg, image/png, image/webp
 app/
 ├── (auth)/
 │   ├── login/page.tsx
-│   ├── signup/page.tsx
+│   ├── signup/page.tsx             # Role selection: client or barber
 │   └── callback/route.ts          # OAuth callback
-├── (app)/
-│   ├── layout.tsx                  # Authenticated layout with nav
-│   ├── dashboard/page.tsx          # Brief grid/list
-│   └── brief/
-│       ├── new/page.tsx            # Create new Brief
-│       └── [id]/
-│           ├── page.tsx            # View/edit Brief
-│           └── edit/page.tsx       # Edit form
+├── (client)/                       # Client-authenticated routes
+│   ├── layout.tsx                  # Client nav layout
+│   ├── dashboard/page.tsx          # Brief grid + upcoming appointments
+│   ├── brief/
+│   │   ├── new/page.tsx            # Create new Brief
+│   │   └── [id]/
+│   │       ├── page.tsx            # View Brief
+│   │       └── edit/page.tsx       # Edit Brief
+│   └── appointments/page.tsx       # Client's appointment list
+├── (barber)/                       # Barber-authenticated routes
+│   ├── layout.tsx                  # Barber nav layout
+│   ├── dashboard/page.tsx          # Schedule view + upcoming appointments
+│   ├── profile/
+│   │   ├── page.tsx                # View own profile
+│   │   └── edit/page.tsx           # Edit profile + portfolio
+│   └── availability/page.tsx       # Set weekly availability
+├── barbers/
+│   ├── page.tsx                    # Public barber discovery/search
+│   └── [username]/page.tsx         # Public barber profile (no auth required)
 ├── share/
 │   └── [token]/page.tsx            # Public Brief Card (no auth required)
+├── auth/
+│   └── callback/route.ts
 ├── api/
-│   ├── briefs/route.ts             # CRUD API for briefs
-│   └── upload/route.ts             # Image upload handler
+│   ├── briefs/route.ts
+│   ├── appointments/route.ts
+│   └── upload/route.ts
 ├── layout.tsx                      # Root layout
-└── page.tsx                        # Landing page
+└── page.tsx                        # Landing page (client + barber CTAs)
 ```
 
 ### 8.2 Key Components
@@ -326,21 +511,28 @@ app/
 components/
 ├── ui/                             # shadcn/ui primitives
 ├── brief/
-│   ├── BriefCard.tsx               # Card component used in dashboard grid
-│   ├── BriefSpecForm.tsx           # The haircut spec form
-│   ├── BriefPhotoUpload.tsx        # Photo upload with drag-and-drop + reorder
-│   ├── BriefView.tsx               # Full Brief Card display (used in view + share)
-│   └── BriefQRCode.tsx             # QR code display + download
+│   ├── BriefCard.tsx               # Dashboard tile
+│   ├── BriefSpecForm.tsx           # Haircut spec form
+│   ├── BriefPhotoUpload.tsx        # Photo upload + reorder
+│   ├── BriefView.tsx               # Full Brief Card display
+│   └── BriefQRCode.tsx             # QR code + download
+├── barber/
+│   ├── BarberProfileCard.tsx       # Discovery grid tile
+│   ├── BarberPortfolio.tsx         # Photo grid + upload (barber-facing)
+│   ├── BarberAvailabilityForm.tsx  # Weekly schedule editor
+│   └── AppointmentCard.tsx         # Single appointment summary
+├── booking/
+│   ├── DatePicker.tsx              # Available date selector
+│   ├── SlotPicker.tsx              # Time slot grid
+│   └── BookingConfirmModal.tsx     # Attach Brief + confirm
 ├── layout/
-│   ├── Header.tsx
+│   ├── ClientHeader.tsx
+│   ├── BarberHeader.tsx
 │   ├── MobileNav.tsx
 │   └── Footer.tsx
-├── dashboard/
-│   ├── BriefGrid.tsx               # Grid of user's Briefs
-│   └── EmptyState.tsx
 └── shared/
-    ├── PhotoCarousel.tsx           # Image carousel for Brief Card
-    └── PrintButton.tsx             # Triggers react-to-print
+    ├── PhotoCarousel.tsx
+    └── PrintButton.tsx
 ```
 
 ### 8.3 Data Flow
@@ -494,8 +686,6 @@ Not a beauty app. Think barbershop signage, not salon brochure.
 
 These are **out of scope** for the initial build but worth designing around:
 
-- **Barber accounts** — barbers create profiles, clients can link Briefs to a specific barber
-- **Appointment integration** — link Brief to a booking (e.g., Booksy, Square Appointments)
 - **Haircut history** — log past cuts with dates and photos, track what worked
 - **AI suggestions** — recommend guard lengths or styles based on face shape (camera input)
 - **Brief templates** — pre-built Briefs for common styles (crew cut, fade + quiff, buzz cut)

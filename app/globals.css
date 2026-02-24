@@ -1,0 +1,97 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* BarberBrief dark theme — barbershop aesthetic */
+    --background: 0 0% 5%;           /* #0D0D0D — near black */
+    --foreground: 0 0% 96%;          /* #F5F5F5 — off white */
+
+    --card: 0 0% 10%;                /* #1A1A1A — surface */
+    --card-foreground: 0 0% 96%;
+
+    --popover: 0 0% 10%;
+    --popover-foreground: 0 0% 96%;
+
+    --primary: 38 55% 56%;           /* #C8A45A — gold */
+    --primary-foreground: 0 0% 5%;
+
+    --secondary: 0 0% 16%;           /* #2A2A2A — elevated surface */
+    --secondary-foreground: 0 0% 96%;
+
+    --muted: 0 0% 16%;
+    --muted-foreground: 0 0% 42%;    /* #6B6B6B */
+
+    --accent: 0 0% 16%;
+    --accent-foreground: 0 0% 96%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 96%;
+
+    --border: 0 0% 16%;              /* #2A2A2A */
+    --input: 0 0% 16%;
+    --ring: 38 55% 56%;              /* gold focus ring */
+
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  /* Scrollbar styling for dark theme */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: hsl(var(--background));
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground));
+  }
+}
+
+@layer utilities {
+  /* Gold shimmer text for hero/display headings */
+  .text-gold {
+    color: hsl(38 55% 56%);
+  }
+
+  /* Subtle top border accent for cards */
+  .card-accent {
+    border-top: 2px solid hsl(38 55% 56%);
+  }
+
+  /* Print: override dark theme for Brief Card PDF */
+  @media print {
+    body {
+      background: white !important;
+      color: black !important;
+    }
+
+    .print-hidden {
+      display: none !important;
+    }
+
+    .print-white {
+      background: white !important;
+      color: black !important;
+    }
+  }
+}
